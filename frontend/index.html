@@ -4,181 +4,262 @@
     <meta charset="UTF-8">
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
-    <title>SpoofShield | Message Protection</title>
+    <title>SpoofShield</title>
     <link rel="stylesheet" href="/style.css">
     <script src="/script.js" defer></script>
 </head>
 
 <body>
 
-<header class="header">
-    <div class="brand">
-        <span class="logo">S</span>
+<div class="app">
+
+    <header class="app-header">
+        <div class="logo">S</div>
         <div>
             <h1>SpoofShield</h1>
             <p>Intelligent Message Protection</p>
         </div>
-    </div>
-    <span class="status">Prototype v1.0</span>
-</header>
+    </header>
 
-<nav class="navigation" aria-label="Main navigation">
-    <button class="nav-btn active"
-            data-page="dashboard">Dashboard</button>
-    <button class="nav-btn"
-            data-page="inbox">Inbox</button>
-    <button class="nav-btn"
-            data-page="spam">Spam Folder</button>
-    <button class="nav-btn"
-            data-page="reports">Reports</button>
-    <button class="nav-btn"
-            data-page="settings">Settings</button>
-</nav>
+    <main>
 
-<main class="container">
+        <!-- Inbox -->
+        <section id="inbox" class="screen active">
 
-    <div id="notice" role="status" hidden></div>
+            <h2>Inbox</h2>
 
-    <section id="dashboard" class="page">
+            <p id="protection-status" class="protection">
+                Protection: Checking...
+            </p>
 
-        <h2>Security Dashboard</h2>
-        <p class="subtitle">
-            Analyze suspicious messages and stay informed.
-        </p>
-
-        <div class="stats-grid">
-            <div class="stat-card">
-                <span>Total Analyzed</span>
-                <h2 id="total-count">0</h2>
+            <div class="statistics">
+                <div>
+                    <strong id="total-count">0</strong>
+                    <span>Analyzed</span>
+                </div>
+                <div>
+                    <strong id="high-count">0</strong>
+                    <span>High risk</span>
+                </div>
             </div>
 
-            <div class="stat-card high">
-                <span>High Risk</span>
-                <h2 id="high-count">0</h2>
-            </div>
+            <button class="primary"
+                    data-screen="analyze">
+                + Analyze Message
+            </button>
 
-            <div class="stat-card medium">
-                <span>Medium Risk</span>
-                <h2 id="medium-count">0</h2>
-            </div>
+            <div id="inbox-list" class="message-list"></div>
 
-            <div class="stat-card low">
-                <span>Low Risk</span>
-                <h2 id="low-count">0</h2>
-            </div>
-        </div>
+        </section>
 
-        <div class="panel">
-            <h2>Analyze a Message</h2>
+        <!-- Analyze Message -->
+        <section id="analyze" class="screen">
 
-            <form id="analyze-form">
+            <button class="back" data-screen="inbox">
+                ← Back
+            </button>
+
+            <h2>Analyze Message</h2>
+
+            <form id="analyze-form" class="panel">
 
                 <label for="sender">Sender</label>
+
                 <input id="sender"
-                       type="text"
-                       placeholder="2025550199"
                        maxlength="100"
+                       placeholder="Phone number or sender name"
                        required>
 
                 <label for="message">Message Content</label>
+
                 <textarea id="message"
-                          rows="5"
+                          rows="6"
                           maxlength="10000"
                           placeholder="Paste a suspicious message..."
                           required></textarea>
 
-                <div class="actions">
-                    <button type="submit" class="primary">
-                        Analyze Message
-                    </button>
-
-                    <button type="button"
-                            id="sample-btn"
-                            class="secondary">
-                        Load Sample
-                    </button>
-                </div>
+                <button type="submit" class="primary">
+                    Analyze Message
+                </button>
 
             </form>
-        </div>
 
-        <div id="analysis-result"
-             aria-live="polite"></div>
+        </section>
 
-    </section>
+        <!-- Spam Folder -->
+        <section id="spam" class="screen">
 
-    <section id="inbox" class="page" hidden>
-        <h2>Inbox</h2>
-        <p class="subtitle">
-            Messages currently in your inbox.
-        </p>
-        <div id="inbox-list"></div>
-    </section>
+            <h2>Spam Folder</h2>
 
-    <section id="spam" class="page" hidden>
-        <h2>Spam Folder</h2>
-        <p class="subtitle">
-            Messages separated by your filtering preferences.
-        </p>
-        <div id="spam-list"></div>
-    </section>
+            <p class="muted">
+                Suspicious and flagged messages
+            </p>
 
-    <section id="reports" class="page" hidden>
-        <h2>Submitted Reports</h2>
-        <p class="subtitle">
-            Suspicious messages submitted for review.
-        </p>
-        <div id="reports-list"></div>
-    </section>
+            <div id="spam-list" class="message-list"></div>
 
-    <section id="settings" class="page" hidden>
-        <h2>Application Settings</h2>
+        </section>
 
-        <div class="panel">
+        <!-- Message Details -->
+        <section id="details" class="screen">
 
-            <label for="filtering">
-                Filtering Preferences
-            </label>
-
-            <select id="filtering">
-                <option value="standard">
-                    Standard Protection
-                </option>
-                <option value="known_only">
-                    Known Spam Senders Only
-                </option>
-                <option value="off">
-                    Automatic Filtering Off
-                </option>
-            </select>
-
-            <label class="check-label">
-                <input type="checkbox"
-                       id="notifications">
-                Enable in-app notifications
-            </label>
-
-            <label class="check-label">
-                <input type="checkbox"
-                       id="large_text">
-                Enable larger text
-            </label>
-
-            <button id="save-settings"
-                    class="primary">
-                Save Settings
+            <button id="details-back" class="back">
+                ← Back
             </button>
 
-        </div>
-    </section>
+            <div class="panel">
 
-</main>
+                <h2>ⓘ Message Details</h2>
 
-<footer>
-    <p>SpoofShield | Team Betty</p>
-    <p>CS 487 — Software Engineering | Illinois Tech</p>
-    <p>Educational prototype. Use synthetic messages only.</p>
-</footer>
+                <p id="detail-sender"></p>
+
+                <p id="detail-risk"></p>
+
+                <h3>Message</h3>
+
+                <p id="detail-message"
+                   class="message-content"></p>
+
+                <h3>Threat Indicators</h3>
+
+                <ul id="detail-indicators"></ul>
+
+                <div id="detail-recommendation"
+                     class="recommendation"></div>
+
+                <button id="report-button"
+                        class="danger">
+                    Report Sender
+                </button>
+
+                <button id="unflag-button"
+                        class="secondary">
+                    Unflag Message
+                </button>
+
+            </div>
+
+        </section>
+
+        <!-- Reports -->
+        <section id="reports" class="screen">
+
+            <h2>Reports</h2>
+
+            <p class="muted">Reported suspicious messages</p>
+
+            <div id="reports-list"></div>
+
+        </section>
+
+        <!-- Settings -->
+        <section id="settings" class="screen">
+
+            <h2>Settings</h2>
+
+            <div class="panel">
+
+                <h3>Filtering Severity</h3>
+
+                <label class="setting">
+                    <div>
+                        All suspicious
+                        <small>Flag suspicious messages.</small>
+                    </div>
+                    <input type="radio"
+                           name="filtering"
+                           value="standard">
+                </label>
+
+                <label class="setting">
+                    <div>
+                        Known spam only
+                        <small>Flag known spam senders.</small>
+                    </div>
+                    <input type="radio"
+                           name="filtering"
+                           value="known_only">
+                </label>
+
+                <label class="setting">
+                    <div>
+                        Filtering off
+                        <small>Not recommended.</small>
+                    </div>
+                    <input type="radio"
+                           name="filtering"
+                           value="off">
+                </label>
+
+                <h3>Preferences</h3>
+
+                <label class="setting">
+                    <div>
+                        Notifications
+                        <small>Save notification preference.</small>
+                    </div>
+                    <input type="checkbox"
+                           id="notifications"
+                           class="toggle">
+                </label>
+
+                <label class="setting">
+                    <div>
+                        Large text
+                        <small>Improve readability.</small>
+                    </div>
+                    <input type="checkbox"
+                           id="large-text"
+                           class="toggle">
+                </label>
+
+                <button id="save-settings" class="primary">
+                    Save Settings
+                </button>
+
+                <h3>Support &amp; Feedback</h3>
+
+                <p class="muted">
+                    Contact the project team for support.
+                    In-app feedback is planned for a future release.
+                </p>
+
+            </div>
+
+        </section>
+
+        <p id="status" role="status" aria-live="polite"></p>
+
+    </main>
+
+    <nav class="bottom-nav" aria-label="Main navigation">
+
+        <button data-screen="inbox" class="selected">
+            <span>▤</span>
+            Inbox
+        </button>
+
+        <button data-screen="spam">
+            <span>⚠</span>
+            Spam
+        </button>
+
+        <button data-screen="reports">
+            <span>▧</span>
+            Reports
+        </button>
+
+        <button data-screen="settings">
+            <span>⚙</span>
+            Settings
+        </button>
+
+    </nav>
+
+    <footer>
+        SpoofShield v1.0 · Team Betty · CS 487
+    </footer>
+
+</div>
 
 </body>
 </html>
