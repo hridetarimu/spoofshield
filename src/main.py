@@ -14,12 +14,14 @@ from src.models import (
 )
 
 
+# Initialize database when the application starts
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     database.init_db()
     yield
 
 
+# Application configuration
 app = FastAPI(
     title="SpoofShield API",
     description=(
@@ -31,6 +33,7 @@ app = FastAPI(
 )
 
 
+# 1. Health check
 @app.get("/health")
 def health_check():
     return {
@@ -40,8 +43,10 @@ def health_check():
     }
 
 
+# 2. Analyze a message
 @app.post("/api/analyze", status_code=201)
 def analyze(request: MessageRequest):
+
     if not request.sender.strip():
         raise HTTPException(
             status_code=400,
@@ -54,6 +59,7 @@ def analyze(request: MessageRequest):
             request.message,
             database.get_spam_senders(),
         )
+
     except ValueError as error:
         raise HTTPException(
             status_code=400,
@@ -61,12 +67,12 @@ def analyze(request: MessageRequest):
         )
 
     settings = database.get_settings()
+
     filtering = settings.get(
         "filtering", "standard"
     )
 
-    # Apply user filtering preferences.
-    # Preserve the original risk assessment.
+    # Apply user filtering preferences
     if filtering == "off":
         result["folder"] = "inbox"
         result["flagged"] = False
@@ -79,6 +85,7 @@ def analyze(request: MessageRequest):
             result["folder"] = "inbox"
             result["flagged"] = False
 
+    # Save analysis to the database
     message_id = database.save_message(result)
 
     saved_message = database.get_message(
@@ -93,6 +100,7 @@ def analyze(request: MessageRequest):
     return saved_message
 
 
+# 3. Retrieve messages
 @app.get("/api/messages")
 def list_messages(
     folder: Optional[
@@ -102,8 +110,10 @@ def list_messages(
     return database.get_messages(folder)
 
 
+# 4. Retrieve individual message
 @app.get("/api/messages/{message_id}")
 def message_details(message_id: int):
+
     message = database.get_message(message_id)
 
     if message is None:
@@ -115,11 +125,16 @@ def message_details(message_id: int):
     return message
 
 
+# 5. Report suspicious message
 @app.post(
     "/api/messages/{message_id}/report",
     status_code=201
 )
-def report(message_id: int, request: ReportRequest):
+def report(
+    message_id: int,
+    request: ReportRequest
+):
+
     report_id = database.report_message(
         message_id,
         request.reason,
@@ -138,8 +153,10 @@ def report(message_id: int, request: ReportRequest):
     }
 
 
+# 6. Unflag a message
 @app.post("/api/messages/{message_id}/unflag")
 def unflag(message_id: int):
+
     message = database.get_message(message_id)
 
     if message is None:
@@ -160,26 +177,31 @@ def unflag(message_id: int):
     }
 
 
+# 7. Retrieve submitted reports
 @app.get("/api/reports")
 def reports():
     return database.get_reports()
 
 
+# 8. Retrieve application settings
 @app.get("/api/settings")
 def settings():
     return database.get_settings()
 
 
+# 9. Update application settings
 @app.put("/api/settings/{key}")
 def update_settings(
     key: str,
     request: SettingRequest
 ):
+
     try:
         database.update_setting(
             key,
             request.value
         )
+
     except ValueError as error:
         raise HTTPException(
             status_code=400,
@@ -192,37 +214,49 @@ def update_settings(
     }
 
 
+# 10. Dashboard statistics
 @app.get("/api/statistics")
 def statistics():
+
     messages = database.get_messages()
 
     return {
         "total": len(messages),
+
         "high": sum(
             m["risk_level"] == "HIGH"
             for m in messages
         ),
+
         "medium": sum(
             m["risk_level"] == "MEDIUM"
             for m in messages
         ),
+
         "low": sum(
             m["risk_level"] == "LOW"
             for m in messages
         ),
+
         "spam": sum(
             m["folder"] == "spam"
             for m in messages
         ),
+
         "inbox": sum(
             m["folder"] == "inbox"
             for m in messages
         ),
+
         "reports": len(database.get_reports()),
     }
 
 
-# Serve the frontend from the same application.
+# ==========================================
+# FRONTEND CONFIGURATION
+# Keep this below ALL API endpoints.
+# ==========================================
+
 FRONTEND_PATH = (
     Path(__file__).resolve().parent.parent
     / "frontend"
