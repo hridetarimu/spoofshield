@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# macOS
+.DS_Store
+
+# Node.js
+node_modules/
+
+# Build files
+build/
+dist/
+
+# Testing cache
+.pytest_cache/
+
+# IDE settings
+.vscode/
+.idea/
