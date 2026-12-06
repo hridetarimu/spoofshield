@@ -7,8 +7,7 @@ prototype designed to identify potentially fraudulent,
 spam, phishing, smishing, and spoofed text messages
 using rule-based threat analysis and risk classification.
 
-Developed by **Team Betty** for **CS 487 – Software
-Engineering at Illinois Institute of Technology**.
+Developed by **Team Betty (Victoria Li, Shree Meher, Samantha Qiu, Hrideta Rimu)** for **CS 487 – Software Engineering at Illinois Institute of Technology**.
 
 ## Project Overview
 
@@ -421,7 +420,7 @@ SpoofShield is an academic software prototype.
 
 ## Development Team
 
-**Team Betty**
+**Victoria Li, Shree Meher, Samantha Qiu, Hrideta Rimu**
 
 CS 487 – Software Engineering
 
