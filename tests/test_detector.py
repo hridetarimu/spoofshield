@@ -96,3 +96,40 @@ def test_sender_normalization():
 def test_empty_message():
     with pytest.raises(ValueError):
         analyze_message("2025550199", "")
+
+
+def test_reward_scam_detection():
+    result = analyze_message(
+        "7735550182",
+        "Congratulations! You won a $500 gift card. "
+        "Claim your prize now at "
+        "https://claim-prize.example"
+    )
+
+    assert result["risk_score"] == 65
+    assert result["risk_level"] == "HIGH"
+    assert "reward_scam" in result["indicators"]
+    assert result["folder"] == "spam"
+    assert result["flagged"] is True
+
+
+def test_legitimate_gift_card_message():
+    result = analyze_message(
+        "Mom",
+        "I bought you a gift card for your birthday."
+    )
+
+    assert result["risk_level"] == "LOW"
+    assert result["risk_score"] == 0
+    assert "reward_scam" not in result["indicators"]
+
+
+def test_reward_scam_without_url():
+    result = analyze_message(
+        "7735550182",
+        "You won a cash prize. Claim your prize now."
+    )
+
+    assert "reward_scam" in result["indicators"]
+    assert result["risk_score"] == 40
+    assert result["risk_level"] == "MEDIUM"
