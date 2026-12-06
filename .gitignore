@@ -26,3 +26,8 @@ dist/
 # IDE settings
 .vscode/
 .idea/
+# Local database files
+*.db
+*.db-shm
+*.db-wal
+*.sqlite3
