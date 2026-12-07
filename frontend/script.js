@@ -1,324 +1,408 @@
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
-const indicatorNames = {
-    known_spam_sender: "Known spam sender",
-    suspicious_url: "Suspicious URL",
-    urgent_language: "Urgent language",
-    sensitive_information: "Sensitive information request",
-    organization_impersonation: "Possible organization impersonation"
-};
+let currentMessage = null;
+let previousScreen = "inbox";
+let activeScreen = "inbox";
 
-function escapeHTML(value) {
-    return String(value ?? "").replace(
-        /[&<>"']/g,
-        char => ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-        })[char]
-    );
-}
-
-async function api(path, method = "GET", data) {
-    const options = { method };
-
-    if (data !== undefined) {
-        options.headers = {
+// API communication
+async function api(path, method = "GET", body = null) {
+    const options = {
+        method,
+        headers: {
             "Content-Type": "application/json"
-        };
-        options.body = JSON.stringify(data);
+        }
+    };
+
+    if (body !== null) {
+        options.body = JSON.stringify(body);
     }
 
     const response = await fetch(path, options);
-    const result = await response.json();
 
     if (!response.ok) {
-        const detail = typeof result.detail === "string"
-            ? result.detail
-            : "Request failed. Check your input.";
+        const error = await response.json().catch(() => ({}));
+
+        const detail = typeof error.detail === "string"
+            ? error.detail
+            : `Request failed (${response.status})`;
 
         throw new Error(detail);
     }
 
-    return result;
+    return response.json();
 }
 
+// Status messages
 function notify(message, error = false) {
-    const notice = $("notice");
-
-    notice.textContent = message;
-    notice.className = error ? "error" : "";
-    notice.hidden = false;
+    $("status").textContent = message;
+    $("status").classList.toggle("error", error);
 }
 
-function showError(error) {
-    notify(error.message, true);
+// Risk classification
+function riskClass(level) {
+    const value = String(level).toLowerCase();
+
+    return ["high", "medium", "low"].includes(value)
+        ? `risk-${value}`
+        : "";
 }
 
-async function loadStatistics() {
-    const stats = await api("/api/statistics");
+// Screen navigation
+async function showScreen(name) {
+    activeScreen = name;
 
-    $("total-count").textContent = stats.total;
-    $("high-count").textContent = stats.high;
-    $("medium-count").textContent = stats.medium;
-    $("low-count").textContent = stats.low;
+    document.querySelectorAll(".screen").forEach(screen => {
+        screen.classList.toggle("active", screen.id === name);
+    });
+
+    document.querySelectorAll(".bottom-nav button")
+        .forEach(button => {
+            button.classList.toggle(
+                "selected",
+                button.dataset.screen === name
+            );
+        });
+
+    notify("");
+    window.scrollTo(0, 0);
+
+    try {
+        if (name === "inbox") {
+            await Promise.all([
+                loadMessages("inbox"),
+                loadStatistics(),
+                loadProtectionStatus()
+            ]);
+        }
+
+        if (name === "spam") {
+            await loadMessages("spam");
+        }
+
+        if (name === "reports") {
+            await loadReports();
+        }
+
+        if (name === "settings") {
+            await loadSettings();
+        }
+
+    } catch (error) {
+        notify(error.message, true);
+    }
 }
 
-function renderMessage(message, analysis = false) {
-    const level = ["HIGH", "MEDIUM", "LOW"]
-        .includes(message.risk_level)
-        ? message.risk_level
-        : "LOW";
+document.querySelectorAll("[data-screen]")
+    .forEach(button => {
+        button.addEventListener("click", () => {
+            showScreen(button.dataset.screen);
+        });
+    });
 
-    const riskClass = level.toLowerCase();
-    const id = Number(message.id);
-
-    const indicators = message.indicators.length
-        ? message.indicators.map(indicator =>
-            `<li>${escapeHTML(
-                indicatorNames[indicator] || indicator
-            )}</li>`
-        ).join("")
-        : "<li>No significant indicators detected.</li>";
-
-    return `
-        <article class="${analysis
-            ? "result-card"
-            : "message-card"} ${riskClass}">
-
-            <h3 class="risk-label">
-                ${level} RISK
-            </h3>
-
-            <p class="meta">
-                Risk score: ${Number(message.risk_score)}
-                | Folder: ${escapeHTML(message.folder)}
-            </p>
-
-            <p><strong>Sender:</strong>
-                ${escapeHTML(message.sender)}
-            </p>
-
-            <p>${escapeHTML(message.message)}</p>
-
-            <h4>Detected Indicators</h4>
-            <ul>${indicators}</ul>
-
-            <h4>Recommended Action</h4>
-            <p>${escapeHTML(message.recommendation)}</p>
-
-            <p class="meta">
-                Flagged: ${message.flagged ? "Yes" : "No"}
-            </p>
-
-            <div class="actions">
-
-                <button class="danger"
-                        data-action="report"
-                        data-id="${id}">
-                    Report Message
-                </button>
-
-                ${message.flagged ? `
-                    <button class="secondary"
-                            data-action="unflag"
-                            data-id="${id}">
-                        Unflag Message
-                    </button>
-                ` : ""}
-
-            </div>
-
-        </article>
-    `;
-}
-
+// Load messages
 async function loadMessages(folder) {
     const messages = await api(
         `/api/messages?folder=${folder}`
     );
 
-    $(folder + "-list").innerHTML = messages.length
-        ? messages.map(message =>
-            renderMessage(message)
-        ).join("")
-        : '<div class="panel">No messages found.</div>';
+    const container = $(`${folder}-list`);
+    container.replaceChildren();
+
+    if (messages.length === 0) {
+        const empty = document.createElement("p");
+
+        empty.className = "muted";
+        empty.textContent = folder === "spam"
+            ? "No flagged messages."
+            : "Your inbox is empty.";
+
+        container.appendChild(empty);
+        return;
+    }
+
+    messages.forEach(message => {
+        const card = document.createElement("button");
+        card.className = "message-card";
+
+        const sender = document.createElement("strong");
+        sender.textContent = message.sender || "Unknown sender";
+
+        const preview = document.createElement("p");
+        preview.className = "message-preview";
+        preview.textContent =
+            String(message.message || "").slice(0, 100);
+
+        const risk = document.createElement("span");
+        risk.className = riskClass(message.risk_level);
+        risk.textContent =
+            `${message.risk_level} RISK · Score ${message.risk_score}`;
+
+        card.append(sender, preview, risk);
+
+        card.addEventListener("click", () => {
+            openMessage(message.id, folder);
+        });
+
+        container.appendChild(card);
+    });
 }
 
-async function loadReports() {
-    const reports = await api("/api/reports");
+// Dashboard statistics
+async function loadStatistics() {
+    const stats = await api("/api/statistics");
 
-    $("reports-list").innerHTML = reports.length
-        ? reports.map(report => `
-            <article class="message-card">
-                <h3>Report #${Number(report.id)}</h3>
-                <p>Sender: ${escapeHTML(report.sender)}</p>
-                <p>Reason: ${escapeHTML(report.reason)}</p>
-                <p>Status: ${escapeHTML(report.status)}</p>
-                <p class="meta">
-                    ${escapeHTML(report.created_at)}
-                </p>
-            </article>
-        `).join("")
-        : '<div class="panel">No reports submitted.</div>';
+    $("total-count").textContent = stats.total;
+    $("high-count").textContent = stats.high;
 }
 
-async function loadSettings() {
+// Protection status
+async function loadProtectionStatus() {
     const settings = await api("/api/settings");
+    const enabled = settings.filtering !== "off";
 
-    $("filtering").value = settings.filtering;
-    $("notifications").checked =
-        settings.notifications === "true";
+    $("protection-status").textContent =
+        enabled ? "● Protection: ON" : "● Protection: OFF";
 
-    $("large_text").checked =
-        settings.large_text === "true";
+    $("protection-status").style.color =
+        enabled ? "#278447" : "#d93636";
 
     document.body.classList.toggle(
         "large-text",
-        $("large_text").checked
+        settings.large_text === "true"
     );
 }
 
-async function navigate(page) {
-    document.querySelectorAll(".page").forEach(section => {
-        section.hidden = section.id !== page;
-    });
-
-    document.querySelectorAll(".nav-btn").forEach(button => {
-        const active = button.dataset.page === page;
-        button.classList.toggle("active", active);
-        button.setAttribute("aria-pressed", String(active));
-    });
-
-    if (page === "dashboard") {
-        await loadStatistics();
-    } else if (page === "inbox" || page === "spam") {
-        await loadMessages(page);
-    } else if (page === "reports") {
-        await loadReports();
-    } else if (page === "settings") {
-        await loadSettings();
-    }
-}
-
-document.querySelectorAll(".nav-btn").forEach(button => {
-    button.addEventListener("click", () => {
-        navigate(button.dataset.page).catch(showError);
-    });
-});
-
-$("analyze-form").addEventListener("submit", async event => {
+// Analyze a message
+$("analyze-form").addEventListener("submit", async (event) => {
     event.preventDefault();
 
+    const sender = $("sender").value.trim();
+    const message = $("message").value.trim();
     const button = event.target.querySelector(
         'button[type="submit"]'
     );
 
+    if (!sender || !message) {
+        notify("Please enter a sender and message.", true);
+        return;
+    }
+
     button.disabled = true;
+    notify("Analyzing message...");
 
     try {
-        const result = await api("/api/analyze", "POST", {
-            sender: $("sender").value.trim(),
-            message: $("message").value.trim()
+        await api("/api/analyze", "POST", {
+            sender,
+            message
         });
 
-        $("analysis-result").innerHTML =
-            renderMessage(result, true);
+        event.target.reset();
 
-        if (result.show_notification) {
-            notify(`Warning: ${result.risk_level} risk message detected.`);
-        } else {
-            notify("Message analysis completed.");
-        }
+        await showScreen("inbox");
 
-        await loadStatistics();
+        notify(
+            "Analysis completed. Check your inbox or spam folder."
+        );
 
     } catch (error) {
-        showError(error);
+        notify(error.message, true);
+
     } finally {
         button.disabled = false;
     }
 });
 
-$("sample-btn").addEventListener("click", () => {
-    $("sender").value = "2025550199";
+// Message details
+async function openMessage(id, source) {
+    try {
+        const message = await api(`/api/messages/${id}`);
 
-    $("message").value =
-        "Amazon: Your account is suspended. " +
-        "Act now at https://account-verify.example";
+        currentMessage = message;
+        previousScreen = source;
+
+        $("detail-sender").textContent =
+            `Sender: ${message.sender}`;
+
+        $("detail-risk").textContent =
+            `Risk score: ${message.risk_score} (${message.risk_level} risk)`;
+
+        $("detail-risk").className =
+            riskClass(message.risk_level);
+
+        $("detail-message").textContent = message.message;
+
+        const indicators = $("detail-indicators");
+        indicators.replaceChildren();
+
+        const values = message.indicators || [];
+
+        if (values.length === 0) {
+            const item = document.createElement("li");
+            item.textContent = "No threat indicators detected.";
+            indicators.appendChild(item);
+        }
+
+        values.forEach(indicator => {
+            const item = document.createElement("li");
+
+            item.textContent = String(indicator)
+                .replace(/_/g, " ");
+
+            indicators.appendChild(item);
+        });
+
+        $("detail-recommendation").textContent =
+            message.recommendation || "Remain cautious.";
+
+        $("unflag-button").hidden = !message.flagged;
+
+        await showScreen("details");
+
+    } catch (error) {
+        notify(error.message, true);
+    }
+}
+
+$("details-back").addEventListener("click", () => {
+    showScreen(previousScreen);
 });
 
-document.addEventListener("click", async event => {
-    const button = event.target.closest("[data-action]");
+// Report sender
+$("report-button").addEventListener("click", async () => {
+    if (!currentMessage) return;
 
-    if (!button) return;
+    const confirmed = window.confirm(
+        `Are you sure you want to report sender ${currentMessage.sender}?`
+    );
 
-    const id = Number(button.dataset.id);
-    const action = button.dataset.action;
+    if (!confirmed) return;
 
+    const button = $("report-button");
     button.disabled = true;
 
     try {
-        if (action === "report") {
-            const reason = prompt(
-                "Why are you reporting this message?",
-                "Suspicious message"
-            );
-
-            if (reason === null) return;
-
-            await api(
-                `/api/messages/${id}/report`,
-                "POST",
-                { reason: reason.trim() || "Suspicious message" }
-            );
-
-            notify("Report submitted for review.");
-        }
-
-        if (action === "unflag") {
-            if (!confirm("Restore this message to the inbox?")) {
-                return;
-            }
-
-            const result = await api(
-                `/api/messages/${id}/unflag`,
-                "POST"
-            );
-
-            const analysis = $("analysis-result");
-
-            if (analysis.querySelector(
-                `[data-id="${id}"]`
-            )) {
-                analysis.innerHTML =
-                    renderMessage(result.data, true);
-            }
-
-            notify("Message restored to inbox.");
-        }
-
-        const active = document.querySelector(
-            ".nav-btn.active"
+        await api(
+            `/api/messages/${currentMessage.id}/report`,
+            "POST",
+            { reason: "Suspicious message" }
         );
 
-        await navigate(active.dataset.page);
+        await openMessage(currentMessage.id, previousScreen);
+
+        notify("Message successfully reported.");
 
     } catch (error) {
-        showError(error);
+        notify(error.message, true);
+
     } finally {
         button.disabled = false;
     }
 });
 
+// Unflag message
+$("unflag-button").addEventListener("click", async () => {
+    if (!currentMessage) return;
+
+    const confirmed = window.confirm(
+        "Move this message out of the spam folder?"
+    );
+
+    if (!confirmed) return;
+
+    const button = $("unflag-button");
+    button.disabled = true;
+
+    try {
+        await api(
+            `/api/messages/${currentMessage.id}/unflag`,
+            "POST"
+        );
+
+        await showScreen("inbox");
+        notify("Message successfully unflagged.");
+
+    } catch (error) {
+        notify(error.message, true);
+
+    } finally {
+        button.disabled = false;
+    }
+});
+
+// Reports
+async function loadReports() {
+    const reports = await api("/api/reports");
+
+    const container = $("reports-list");
+    container.replaceChildren();
+
+    if (!Array.isArray(reports)) {
+        throw new Error("Unexpected reports response format.");
+    }
+
+    if (reports.length === 0) {
+        container.textContent = "No reports submitted.";
+        return;
+    }
+
+    reports.forEach(report => {
+        const card = document.createElement("div");
+        card.className = "panel message-list";
+
+        const title = document.createElement("strong");
+        title.textContent = report.sender
+            ? `Reported sender: ${report.sender}`
+            : `Report #${report.id || ""}`;
+
+        const reason = document.createElement("p");
+        reason.textContent =
+            report.reason || "Suspicious message";
+
+        card.append(title, reason);
+        container.appendChild(card);
+    });
+}
+
+// Load settings
+async function loadSettings() {
+    const settings = await api("/api/settings");
+
+    document.querySelectorAll('input[name="filtering"]')
+        .forEach(input => {
+            input.checked = input.value === settings.filtering;
+        });
+
+    $("notifications").checked =
+        settings.notifications === "true";
+
+    $("large-text").checked =
+        settings.large_text === "true";
+
+    document.body.classList.toggle(
+        "large-text",
+        $("large-text").checked
+    );
+}
+
+// Save settings
 $("save-settings").addEventListener("click", async () => {
+    const selected = document.querySelector(
+        'input[name="filtering"]:checked'
+    );
+
+    if (!selected) {
+        notify("Select a filtering option.", true);
+        return;
+    }
+
+    const button = $("save-settings");
+    button.disabled = true;
+
     try {
         const settings = {
-            filtering: $("filtering").value,
+            filtering: selected.value,
             notifications: String($("notifications").checked),
-            large_text: String($("large_text").checked)
+            large_text: String($("large-text").checked)
         };
 
         for (const [key, value] of Object.entries(settings)) {
@@ -333,13 +417,23 @@ $("save-settings").addEventListener("click", async () => {
         notify("Settings saved successfully.");
 
     } catch (error) {
-        showError(error);
+        notify(
+            `Settings update incomplete: ${error.message}`,
+            true
+        );
+
+    } finally {
+        button.disabled = false;
     }
 });
 
-async function initialize() {
-    await loadSettings();
-    await navigate("dashboard");
-}
+// Preview accessibility preference
+$("large-text").addEventListener("change", () => {
+    document.body.classList.toggle(
+        "large-text",
+        $("large-text").checked
+    );
+});
 
-initialize().catch(showError);
+// Application initialization
+showScreen("inbox");

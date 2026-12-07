@@ -8,6 +8,7 @@ RISK_WEIGHTS = {
     "urgent_language": 15,
     "sensitive_information": 20,
     "organization_impersonation": 25,
+    "reward_scam": 25,
 }
 
 # Synthetic spam senders for prototype testing
@@ -26,6 +27,10 @@ URGENT_KEYWORDS = [
     "account suspended",
     "payment overdue",
     "last chance",
+    "claim your prize now",
+    "claim now",
+    "limited time offer",
+    "respond immediately",
 ]
 
 SENSITIVE_KEYWORDS = [
@@ -37,6 +42,19 @@ SENSITIVE_KEYWORDS = [
     "confirm your identity",
     "enter your pin",
     "one-time password",
+]
+
+REWARD_SCAM_KEYWORDS = [
+    "you won",
+    "you have won",
+    "claim your prize",
+    "claim your reward",
+    "free gift card",
+    "lottery winner",
+    "cash prize",
+    "you have been selected",
+    "claim your winnings",
+    "guaranteed prize",
 ]
 
 ORGANIZATIONS = [
@@ -134,6 +152,12 @@ def is_suspicious_url(url):
             "payment",
             "account",
             "update",
+            "claim",
+            "prize",
+            "reward",
+            "winner",
+            "giftcard",
+            "gift-card",
         ]
 
         return any(
@@ -185,6 +209,10 @@ def analyze_message(sender, message, spam_senders=None):
     ):
         indicators.append("organization_impersonation")
 
+    # 6. Possible reward or prize scam
+    if any(word in text for word in REWARD_SCAM_KEYWORDS):
+        indicators.append("reward_scam")
+               
     # Calculate numerical risk score
     score = sum(
         RISK_WEIGHTS[indicator]

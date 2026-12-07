@@ -1,0 +1,26 @@
+[
+    {
+        "sender": "Mom",
+        "message": "See you tomorrow. Dinner is at 7 PM."
+    },
+    {
+        "sender": "Alex",
+        "message": "Are we still meeting at the library tomorrow?"
+    },
+    {
+        "sender": "2025550199",
+        "message": "Amazon: Your account is suspended. Act now at https://account-verify.example"
+    },
+    {
+        "sender": "3125550148",
+        "message": "Your bank account has been locked. Verify your password immediately at https://secure-bank.example"
+    },
+    {
+        "sender": "7735550182",
+        "message": "Congratulations! You won a $500 gift card. Claim your prize now at https://claim-prize.example"
+    },
+    {
+        "sender": "8475550136",
+        "message": "USPS: Your package could not be delivered. Update your address at https://delivery-update.example"
+    }
+]
